@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Header from '../components/Header';
+import MobileHeader from '../components/MobileHeader';
 import { restaurants, groceryStores, menuItems } from '../mockData';
-import { Star, Clock, MapPin, Plus, Minus } from 'lucide-react';
+import { Star, Clock, Plus, Minus, ShoppingCart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 const StorePage = () => {
   const { storeId } = useParams();
   const navigate = useNavigate();
-  const { addToCart, currentStore, cartItems } = useCart();
+  const { addToCart, currentStore, cartItems, getCartTotal } = useCart();
   const [itemQuantities, setItemQuantities] = useState({});
 
   const allStores = [...restaurants, ...groceryStores];
@@ -21,10 +21,10 @@ const StorePage = () => {
   if (!store) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <Header />
-        <div className="container mx-auto px-4 py-12 text-center">
-          <h2 className="text-2xl font-bold">Store not found</h2>
-          <Button onClick={() => navigate('/')} className="mt-4" style={{ backgroundColor: '#FF5A00' }}>
+        <MobileHeader title="Not Found" showBack />
+        <div className="px-4 py-12 text-center">
+          <h2 className="text-xl font-bold mb-4">Store not found</h2>
+          <Button onClick={() => navigate('/')} style={{ backgroundColor: '#FF5A00' }}>
             Back to Home
           </Button>
         </div>
