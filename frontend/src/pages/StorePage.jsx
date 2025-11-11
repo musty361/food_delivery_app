@@ -68,36 +68,51 @@ const StorePage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
+    <div className="min-h-screen bg-gray-50 pb-20">
+      <MobileHeader 
+        title={store.name} 
+        showBack 
+        rightContent={
+          cartItems.length > 0 && (
+            <button
+              onClick={() => navigate('/cart')}
+              className="relative p-2"
+            >
+              <ShoppingCart className="w-6 h-6 text-white" />
+              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                {cartItems.length}
+              </span>
+            </button>
+          )
+        }
+      />
       
       {/* Store Header */}
       <div className="bg-white border-b">
-        <div className="relative h-64 overflow-hidden">
+        <div className="relative h-48 overflow-hidden">
           <img
             src={store.image}
             alt={store.name}
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-          <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
-            <div className="container mx-auto">
-              <h1 className="text-4xl font-bold mb-2">{store.name}</h1>
-              <div className="flex items-center gap-4 text-sm">
-                <div className="flex items-center gap-1">
-                  <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                  <span className="font-semibold">{store.rating}</span>
-                </div>
-                <span>•</span>
-                <div className="flex items-center gap-1">
-                  <Clock className="w-5 h-5" />
-                  <span>{store.deliveryTime} min</span>
-                </div>
-                <span>•</span>
-                <span>Delivery: {store.deliveryFee} QAR</span>
-                <span>•</span>
-                <span>Min order: {store.minOrder} QAR</span>
+          <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
+            <h1 className="text-2xl font-bold mb-2">{store.name}</h1>
+            <div className="flex items-center gap-3 text-sm flex-wrap">
+              <div className="flex items-center gap-1">
+                <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                <span className="font-semibold">{store.rating}</span>
               </div>
+              <span>•</span>
+              <div className="flex items-center gap-1">
+                <Clock className="w-4 h-4" />
+                <span>{store.deliveryTime} min</span>
+              </div>
+              <span>•</span>
+              <span>Delivery: {store.deliveryFee} QAR</span>
+            </div>
+            <div className="text-sm mt-1">
+              <span>Min order: {store.minOrder} QAR</span>
             </div>
           </div>
         </div>
