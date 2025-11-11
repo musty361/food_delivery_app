@@ -1,14 +1,14 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+from typing import List, Optional
+from datetime import datetime
+from models import Order, OrderCreateRequest, OrderResponse, StatusHistory
+from seed_data import restaurants, grocery_stores, menu_items
 
 
 ROOT_DIR = Path(__file__).parent
@@ -25,46 +25,137 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
+# Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Talabat Clone API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.get("/stores")
+async def get_stores(
+    category: Optional[str] = Query(None),
+    cuisine: Optional[str] = Query(None),
+    type: Optional[str] = Query(None),
+    search: Optional[str] = Query(None)
+):
+    """Get all stores with optional filtering"""
+    all_stores = restaurants + grocery_stores
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    # Filter by category
+    if category:
+        all_stores = [s for s in all_stores if s.get('category') == category]
     
-    return status_checks
+    # Filter by cuisine (for restaurants)
+    if cuisine and cuisine != 'All':
+        all_stores = [s for s in all_stores if s.get('cuisine') == cuisine]
+    
+    # Filter by type (for grocery stores)
+    if type and type != 'All':
+        all_stores = [s for s in all_stores if s.get('type') == type]
+    
+    # Search
+    if search:
+        search_lower = search.lower()
+        all_stores = [s for s in all_stores if 
+                     search_lower in s.get('name', '').lower() or
+                     search_lower in s.get('cuisine', '').lower() or
+                     search_lower in s.get('type', '').lower()]
+    
+    return {"stores": all_stores}
+
+
+@api_router.get("/stores/{store_id}")
+async def get_store(store_id: str):
+    """Get store details with menu items"""
+    all_stores = restaurants + grocery_stores
+    store = next((s for s in all_stores if s['id'] == store_id), None)
+    
+    if not store:
+        raise HTTPException(status_code=404, detail="Store not found")
+    
+    items = menu_items.get(store_id, [])
+    
+    return {"store": store, "items": items}
+
+
+@api_router.post("/orders", response_model=OrderResponse)
+async def create_order(order_request: OrderCreateRequest):
+    """Create a new order"""
+    # Create order object
+    order = Order(
+        store_id=order_request.store_id,
+        store_name=order_request.store_name,
+        store_image=order_request.store_image,
+        items=order_request.items,
+        customer_info=order_request.customer_info,
+        subtotal=order_request.subtotal,
+        delivery_fee=order_request.delivery_fee,
+        total=order_request.total,
+        payment_method=order_request.payment_method,
+        status='confirmed',
+        status_history=[StatusHistory(status='confirmed')]
+    )
+    
+    # Save to database
+    order_dict = order.dict()
+    await db.orders.insert_one(order_dict)
+    
+    logger.info(f"Order created: {order.order_id}")
+    
+    return OrderResponse(order_id=order.order_id, status=order.status)
+
+
+@api_router.get("/orders/{order_id}")
+async def get_order(order_id: str):
+    """Get order details"""
+    order = await db.orders.find_one({"order_id": order_id})
+    
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    # Remove MongoDB _id
+    order.pop('_id', None)
+    
+    return order
+
+
+@api_router.get("/orders")
+async def get_orders(user_id: Optional[str] = Query(None)):
+    """Get all orders (optionally filtered by user)"""
+    query = {}
+    if user_id:
+        query['user_id'] = user_id
+    
+    orders = await db.orders.find(query).sort('created_at', -1).to_list(100)
+    
+    # Remove MongoDB _id from all orders
+    for order in orders:
+        order.pop('_id', None)
+    
+    return {"orders": orders}
+
+
+@api_router.get("/orders/{order_id}/status")
+async def get_order_status(order_id: str):
+    """Get current order status (for polling)"""
+    order = await db.orders.find_one({"order_id": order_id}, {"status": 1, "updated_at": 1})
+    
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    return {
+        "status": order.get('status'),
+        "updated_at": order.get('updated_at')
+    }
+
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -72,17 +163,11 @@ app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
