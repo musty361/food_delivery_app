@@ -132,17 +132,17 @@ const StorePage = () => {
       </div>
 
       {/* Menu Items */}
-      <div className="container mx-auto px-4 py-8">
+      <div className="px-4 py-6">
         {Object.keys(groupedItems).length === 0 ? (
           <div className="text-center py-12">
-            <p className="text-gray-500 text-lg">No items available at the moment.</p>
+            <p className="text-gray-500">No items available at the moment.</p>
           </div>
         ) : (
-          <div className="space-y-12">
+          <div className="space-y-8">
             {Object.entries(groupedItems).map(([category, categoryItems]) => (
               <div key={category}>
-                <h2 className="text-2xl font-bold mb-6 text-gray-900">{category}</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <h2 className="text-xl font-bold mb-4 text-gray-900 sticky top-16 bg-gray-50 py-2 z-10">{category}</h2>
+                <div className="space-y-4">
                   {categoryItems.map((item) => {
                     const quantity = itemQuantities[item.id] || 1;
                     const itemInCart = cartItems.find(ci => ci.id === item.id);
@@ -150,42 +150,46 @@ const StorePage = () => {
                     return (
                       <div
                         key={item.id}
-                        className="bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-lg transition-all border border-gray-100"
+                        className="bg-white rounded-lg overflow-hidden shadow-sm border border-gray-100 flex"
                       >
                         <img
                           src={item.image}
                           alt={item.name}
-                          className="w-full h-40 object-cover"
+                          className="w-24 h-24 object-cover flex-shrink-0"
                         />
-                        <div className="p-4">
-                          <h3 className="font-bold text-lg mb-1">{item.name}</h3>
-                          <p className="text-sm text-gray-600 mb-3">{item.description}</p>
-                          <div className="flex items-center justify-between">
-                            <span className="text-lg font-bold text-[#FF5A00]">{item.price} QAR</span>
-                            {itemInCart && (
-                              <span className="text-sm text-gray-500">In cart: {itemInCart.quantity}</span>
-                            )}
+                        <div className="p-3 flex-1 flex flex-col">
+                          <div className="flex-1">
+                            <h3 className="font-bold text-base mb-1">{item.name}</h3>
+                            <p className="text-sm text-gray-600 mb-2 line-clamp-2">{item.description}</p>
+                            <div className="flex items-center justify-between mb-3">
+                              <span className="text-lg font-bold text-[#FF5A00]">{item.price} QAR</span>
+                              {itemInCart && (
+                                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                                  In cart: {itemInCart.quantity}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <div className="mt-4 flex items-center gap-3">
-                            <div className="flex items-center gap-2 border rounded-lg">
+                          <div className="flex items-center gap-2">
+                            <div className="flex items-center border rounded-lg">
                               <button
                                 onClick={() => handleQuantityChange(item.id, -1)}
-                                className="p-2 hover:bg-gray-100 transition-colors"
+                                className="p-1.5 hover:bg-gray-100 transition-colors"
                                 disabled={quantity <= 1}
                               >
-                                <Minus className="w-4 h-4" />
+                                <Minus className="w-3 h-3" />
                               </button>
-                              <span className="font-semibold w-8 text-center">{quantity}</span>
+                              <span className="font-semibold w-6 text-center text-sm">{quantity}</span>
                               <button
                                 onClick={() => handleQuantityChange(item.id, 1)}
-                                className="p-2 hover:bg-gray-100 transition-colors"
+                                className="p-1.5 hover:bg-gray-100 transition-colors"
                               >
-                                <Plus className="w-4 h-4" />
+                                <Plus className="w-3 h-3" />
                               </button>
                             </div>
                             <Button
                               onClick={() => handleAddToCart(item)}
-                              className="flex-1"
+                              className="flex-1 h-8 text-sm"
                               style={{ backgroundColor: '#FF5A00' }}
                             >
                               Add to Cart
@@ -201,6 +205,20 @@ const StorePage = () => {
           </div>
         )}
       </div>
+      
+      {/* Fixed Cart Button */}
+      {cartItems.length > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 z-20">
+          <Button
+            onClick={() => navigate('/cart')}
+            className="w-full flex items-center justify-between"
+            style={{ backgroundColor: '#FF5A00' }}
+          >
+            <span>View Cart ({cartItems.length} items)</span>
+            <span>{getCartTotal()} QAR</span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
